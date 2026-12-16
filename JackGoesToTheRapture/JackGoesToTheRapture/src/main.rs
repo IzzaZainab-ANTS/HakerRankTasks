@@ -1,7 +1,5 @@
 
 use std::io::{self, BufRead};
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 
 fn getCost(
     g_nodes: i32,
@@ -11,55 +9,68 @@ fn getCost(
 ) {
     let n = g_nodes as usize;
 
-    // Build adjacency list
-    let mut graph: Vec<Vec<(usize, i32)>> = vec![vec![]; n];
+    // Store edges as (weight, starting station, ending station)
+    let mut edges: Vec<(i32, usize, usize)> = Vec::new();
 
     for i in 0..g_from.len() {
         let u = (g_from[i] - 1) as usize;
         let v = (g_to[i] - 1) as usize;
         let w = g_weight[i];
 
-        graph[u].push((v, w));
-        graph[v].push((u, w));
+        edges.push((w, u, v));
     }
 
-    // best[i] = minimum possible maximum edge weight
-    // needed to reach node i
-    let mut best = vec![i32::MAX; n];
+    // Sort edges by weight
+    edges.sort();
 
-    // Start from node 0 (station 1)
-    best[0] = 0;
+    // Initially, every station is its own parent
+    let mut parent: Vec<usize> = (0..n).collect();
+    let mut size: Vec<usize> = vec![1; n];
 
-    // Min-heap
-    let mut heap = BinaryHeap::new();
+    // Process edges from smallest weight to largest
+    for (weight, u, v) in edges {
 
-    heap.push(Reverse((0, 0usize)));
-
-    while let Some(Reverse((cost, node))) = heap.pop() {
-        // Ignore outdated entries
-        if cost > best[node] {
-            continue;
+        // Find root of u
+        let mut root_u = u;
+        while parent[root_u] != root_u {
+            root_u = parent[root_u];
         }
 
-        // Destination reached
-        if node == n - 1 {
-            println!("{}", cost);
-            return;
+        // Find root of v
+        let mut root_v = v;
+        while parent[root_v] != root_v {
+            root_v = parent[root_v];
         }
 
-        // Explore neighboring stations
-        for &(neighbor, weight) in &graph[node] {
-            let new_cost = cost.max(weight);
+        // Connect the two groups if they are different
+        if root_u != root_v {
 
-            if new_cost < best[neighbor] {
-                best[neighbor] = new_cost;
-
-                heap.push(Reverse((new_cost, neighbor)));
+            if size[root_u] < size[root_v] {
+                parent[root_u] = root_v;
+                size[root_v] += size[root_u];
+            } else {
+                parent[root_v] = root_u;
+                size[root_u] += size[root_v];
             }
         }
+
+        // Check whether station 1 and destination are connected
+        let mut source_root = 0;
+        while parent[source_root] != source_root {
+            source_root = parent[source_root];
+        }
+
+        let mut destination_root = n - 1;
+        while parent[destination_root] != destination_root {
+            destination_root = parent[destination_root];
+        }
+
+        if source_root == destination_root {
+            println!("{}", weight);
+            return;
+        }
     }
 
-    // Destination is unreachable
     println!("NO PATH EXISTS");
 }
 
